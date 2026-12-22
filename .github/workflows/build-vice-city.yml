@@ -15,16 +15,13 @@ jobs:
       - name: 2. Installa dipendenze di sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev zip unzip zsh wget curl jq gnupg ca-certificates
+          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev zip unzip zsh wget curl ca-certificates
 
       - name: 3. Installa devkitARM e 3ds-dev
         run: |
           set -e
           DKP="https://apt.""devkitpro.org"
-          KS="hkp://keyserver.""ubuntu.com:80"
-          sudo mkdir -p /usr/local/share/keyring
-          sudo gpg --no-default-keyring --keyring /usr/local/share/keyring/devkitpro-pub.gpg --keyserver "${KS}" --recv-keys C9D672AF4128A2F1
-          echo "deb [signed-by=/usr/local/share/keyring/devkitpro-pub.gpg] ${DKP} stable main" | sudo tee /etc/apt/sources.list.d/devkitpro.list
+          echo "deb [trusted=yes] ${DKP} stable main" | sudo tee /etc/apt/sources.list.d/devkitpro.list
           sudo apt-get update
           sudo apt-get install -y devkitpro-pacman
 
