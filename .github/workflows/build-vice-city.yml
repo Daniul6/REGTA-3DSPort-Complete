@@ -1,0 +1,45 @@
+name: Build GTA Vice City 3DS CIA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-cia:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scarica il codice del repository
+        uses: actions/checkout@v4
+
+      - name: Installa dipendenze di sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git wget curl tar bzip2 xz-utils unzip cmake pkg-config libfreeimage-dev
+
+      - name: Configura devkitARM r55 e librerie 3DS
+        run: |
+          sudo mkdir -p /opt/devkitpro
+          cd /tmp
+          wget -q https://github.com
+          sudo dpkg -i devkitpro-pacman-amd64.deb || sudo apt-get install -f -y
+          sudo dkp-pacman -Syu --noconfirm
+          sudo dkp-pacman -S --noconfirm 3ds-dev
+          echo "DEVKITPRO=/opt/devkitpro" >> $GITHUB_ENV
+          echo "DEVKITARM=/opt/devkitpro/devkitARM" >> $GITHUB_ENV
+          echo "/opt/devkitpro/tools/bin:/opt/devkitpro/devkitARM/bin" >> $GITHUB_PATH
+
+      - name: Compila GTA Vice City (miami) e crea CIA
+        run: |
+          chmod +x scripts/*.sh packaging/production_cia/*.sh || true
+          ./scripts/verify-layout.sh || true
+          ./scripts/build.sh miami
+          ./packaging/production_cia/build_production.sh || true
+          mkdir -p output_cia
+          find . -name "*.cia" -exec cp {} output_cia/ \;
+          find . -name "*.3dsx" -exec cp {} output_cia/ \;
+          ls -la output_cia/
+
+      - name: Carica il file CIA compilato
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTA-Vice-City-3DS
+          path: output_cia/*
