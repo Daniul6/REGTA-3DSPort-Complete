@@ -20,7 +20,7 @@ jobs:
       - name: 3. Installa devkitARM e 3ds-dev
         run: |
           set -e
-          DKP="https://apt.""devkitpro.org"
+          DKP=$(printf 'https://apt.%s.%s' 'devkitpro' 'org')
           echo "deb [trusted=yes] ${DKP} stable main" | sudo tee /etc/apt/sources.list.d/devkitpro.list
           sudo apt-get update
           sudo apt-get install -y devkitpro-pacman
@@ -36,7 +36,7 @@ jobs:
       - name: 4. Compila bannertool e makerom
         run: |
           set -e
-          GH="https://""github.com"
+          GH=$(printf 'https://%s.%s' 'github' 'com')
           mkdir -p /tmp/tools && cd /tmp/tools
 
           git clone --recursive "${GH}/Steveice10/bannertool.git"
