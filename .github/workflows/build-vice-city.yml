@@ -7,52 +7,61 @@ jobs:
   build-cia:
     runs-on: ubuntu-latest
     steps:
-      - name: 1. Scarica il codice del repository principale
+      - name: 1. Scarica il repository principale
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: 2. Scarica bannertool
+      - name: 2. Scarica gli strumenti ausiliari
+        uses: actions/checkout@v4
+        with:
+          repository: devkitPro/buildscripts
+          ref: ef789eddb72421c1b3774767c02ee519cb38fc9e
+          path: _sdk_src/buildscripts
+
+      - name: 3. Scarica bannertool e makerom
         uses: actions/checkout@v4
         with:
           repository: carstene1ns/3ds-bannertool
           path: _tools/bannertool
 
-      - name: 3. Scarica Project_CTR (makerom)
+      - name: 4. Scarica Project_CTR
         uses: actions/checkout@v4
         with:
           repository: 3DSGuy/Project_CTR
           path: _tools/Project_CTR
 
-      - name: 4. Installa dipendenze di sistema
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev libogg-dev libvorbis-dev zip unzip zsh wget curl ca-certificates xz-utils
-
-      - name: 5. Installa 3ds-dev e sostituisci con devkitARM r55
+      - name: 5. Installa pacchetti Ubuntu e librerie 3DS base
         run: |
           set -e
+          sudo apt-get update
+          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev libogg-dev libvorbis-dev zip unzip zsh wget curl ca-certificates xz-utils texinfo bison flex libgmp-dev libmpfr-dev libmpc-dev
+
           DKP=$(printf 'https://apt.%s.%s' 'devkitpro' 'org')
           echo "deb [trusted=yes] ${DKP} stable main" | sudo tee /etc/apt/sources.list.d/devkitpro.list
           sudo apt-get update
           sudo apt-get install -y devkitpro-pacman
-
           sudo dkp-pacman -Syu --noconfirm
           sudo dkp-pacman -S --noconfirm 3ds-dev
 
-          GH=$(printf 'https://%s.%s' 'github' 'com')
-          cd /tmp
-          wget -O devkitARM_r55.tar.xz "${GH}/devkitPro/buildscripts/releases/download/devkitARM_r55/devkitARM_r55-x86_64-linux.tar.xz"
-          sudo rm -rf /opt/devkitpro/devkitARM
-          sudo tar -xf devkitARM_r55.tar.xz -C /opt/devkitpro/
-          /opt/devkitpro/devkitARM/bin/arm-none-eabi-gcc --version
+      - name: 6. Compila devkitARM r55 (GCC 10.2.0)
+        run: |
+          set -e
+          mkdir -p "$GITHUB_WORKSPACE/_sdk_src/archives" "$GITHUB_WORKSPACE/_sdk_out"
+          cd "$GITHUB_WORKSPACE/_sdk_src/archives"
+          GNU=$(printf 'https://ftp.%s.%s/gnu' 'gnu' 'org')
+          SW=$(printf 'https://%s.%s/pub/newlib' 'sourceware' 'org')
+          curl -fL --retry 3 -O "${GNU}/gcc/gcc-10.2.0/gcc-10.2.0.tar.xz"
+          curl -fL --retry 3 -O "${GNU}/binutils/binutils-2.34.tar.xz"
+          curl -fL --retry 3 -O "${SW}/newlib-3.3.0.tar.gz"
 
-          echo "DEVKITPRO=/opt/devkitpro" >> $GITHUB_ENV
-          echo "DEVKITARM=/opt/devkitpro/devkitARM" >> $GITHUB_ENV
-          echo "/opt/devkitpro/tools/bin" >> $GITHUB_PATH
-          echo "/opt/devkitpro/devkitARM/bin" >> $GITHUB_PATH
+          cd "$GITHUB_WORKSPACE/_sdk_src/buildscripts"
+          printf 'BUILD_DKPRO_PACKAGE=1\nBUILD_DKPRO_INSTALLDIR="%s"\nBUILD_DKPRO_SRCDIR="%s"\nBUILD_DKPRO_SKIP_CRTLS=1\nBUILD_DKPRO_AUTOMATED=1\nexport MAKEFLAGS="-j4"\n' "$GITHUB_WORKSPACE/_sdk_out" "$GITHUB_WORKSPACE/_sdk_src/archives" > config.sh
+          bash ./build-devkit.sh
+          cp -rn /opt/devkitpro/devkitARM/arm-none-eabi/lib/* "$GITHUB_WORKSPACE/_sdk_out/devkitARM/arm-none-eabi/lib/" || true
+          cp -rn /opt/devkitpro/devkitARM/arm-none-eabi/include/* "$GITHUB_WORKSPACE/_sdk_out/devkitARM/arm-none-eabi/include/" || true
 
-      - name: 6. Compila bannertool e makerom
+      - name: 7. Compila bannertool e makerom
         run: |
           set -e
           cmake -S _tools/bannertool -B _tools/bannertool/build
@@ -62,16 +71,14 @@ jobs:
           make -C _tools/Project_CTR/makerom deps all
           MAKEROM_BIN=$(find _tools/Project_CTR/makerom -type f -executable -name "makerom" | head -n 1)
           sudo cp "$MAKEROM_BIN" /usr/local/bin/makerom
-
           sudo chmod +x /usr/local/bin/bannertool /usr/local/bin/makerom
-          rm -rf _tools
 
-      - name: 7. Compila i giochi e impacchetta i file CIA
+      - name: 8. Compila i giochi e impacchetta i CIA
         run: |
           set -e
           export DEVKITPRO=/opt/devkitpro
-          export DEVKITARM=/opt/devkitpro/devkitARM
-          export PATH="/opt/devkitpro/tools/bin:/opt/devkitpro/devkitARM/bin:$PATH"
+          export DEVKITARM="$GITHUB_WORKSPACE/_sdk_out/devkitARM"
+          export PATH="/opt/devkitpro/tools/bin:$DEVKITARM/bin:$PATH"
 
           chmod +x scripts/*.sh packaging/production_cia/*.sh
           ./scripts/verify-layout.sh
@@ -83,7 +90,7 @@ jobs:
           find packaging/production_cia -name "*.3dsx" -exec cp {} output_cia/ \;
           ls -lh output_cia/
 
-      - name: 8. Carica i file CIA compilati
+      - name: 9. Carica i file CIA compilati
         uses: actions/upload-artifact@v4
         with:
           name: REGTA-3DS-CIA-Files
