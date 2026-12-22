@@ -1,4 +1,4 @@
-name: Build GTA Vice City 3DS CIA
+name: Build REGTA 3DS CIA
 
 on:
   workflow_dispatch:
@@ -9,39 +9,44 @@ jobs:
     steps:
       - name: Scarica il codice del repository
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-      - name: Installa dipendenze di sistema
+      - name: Installa dipendenze di sistema e zsh
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git wget curl tar bzip2 xz-utils unzip cmake pkg-config libfreeimage-dev
+          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev zip unzip zsh
 
-      - name: Configura devkitPro e librerie 3DS
-        run: |
-          cd /tmp
-          wget -q https://devkitpro.org
-          chmod +x install-devkitpro-pacman
-          sudo ./install-devkitpro-pacman << 'EOF'
-          Y
-          EOF
-          sudo dkp-pacman -Syu --noconfirm
-          sudo dkp-pacman -S --noconfirm 3ds-dev
-          echo "DEVKITPRO=/opt/devkitpro" >> $GITHUB_ENV
-          echo "DEVKITARM=/opt/devkitpro/devkitARM" >> $GITHUB_ENV
-          echo "/opt/devkitpro/tools/bin:/opt/devkitpro/devkitARM/bin" >> $GITHUB_PATH
+      - name: Configura devkitPro e 3ds-dev
+        uses: devkitpro/setup-devkitpro@v1
+        with:
+          packages: 3ds-dev
 
-      - name: Compila GTA Vice City (miami) e crea CIA
+      - name: Compila bannertool e makerom
         run: |
-          chmod +x scripts/*.sh packaging/production_cia/*.sh || true
-          ./scripts/verify-layout.sh || true
-          ./scripts/build.sh miami
-          ./packaging/production_cia/build_production.sh || true
+          mkdir -p /tmp/tools && cd /tmp/tools
+          git clone --recursive https://github.com
+          make -C bannertool
+          sudo cp bannertool/output/linux-x86_64/bannertool /usr/local/bin/
+          git clone https://github.com
+          make -C Project_CTR/makerom
+          sudo cp Project_CTR/makerom/bin/makerom /usr/local/bin/
+          chmod +x /usr/local/bin/bannertool /usr/local/bin/makerom
+
+      - name: Compila i giochi e crea i file CIA
+        run: |
+          export PATH="/opt/devkitpro/tools/bin:/opt/devkitpro/devkitARM/bin:$PATH"
+          chmod +x scripts/*.sh packaging/production_cia/*.sh
+          ./scripts/verify-layout.sh
+          ./scripts/build.sh all
+          ./packaging/production_cia/build_production.sh
           mkdir -p output_cia
-          find . -name "*.cia" -exec cp {} output_cia/ \;
-          find . -name "*.3dsx" -exec cp {} output_cia/ \;
+          cp packaging/production_cia/output/*.cia output_cia/
+          cp packaging/production_cia/output/*.3dsx output_cia/
           ls -la output_cia/
 
-      - name: Carica il file CIA compilato
+      - name: Carica i file CIA compilati
         uses: actions/upload-artifact@v4
         with:
-          name: GTA-Vice-City-3DS
+          name: REGTA-3DS-CIA-Files
           path: output_cia/*
