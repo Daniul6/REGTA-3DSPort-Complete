@@ -44,7 +44,7 @@ jobs:
           sudo dkp-pacman -Syu --noconfirm
           sudo dkp-pacman -S --noconfirm 3ds-dev
 
-      - name: 6. Compila devkitARM r55 (GCC 10.2.0) e copia regole 3DS
+      - name: 6. Compila devkitARM r55 (GCC 10.2.0) e copia file 3DS
         run: |
           set -e
           mkdir -p "$GITHUB_WORKSPACE/_sdk_src/archives" "$GITHUB_WORKSPACE/_sdk_out"
@@ -58,8 +58,9 @@ jobs:
           cd "$GITHUB_WORKSPACE/_sdk_src/buildscripts"
           printf 'BUILD_DKPRO_PACKAGE=1\nBUILD_DKPRO_INSTALLDIR="%s"\nBUILD_DKPRO_SRCDIR="%s"\nBUILD_DKPRO_SKIP_CRTLS=1\nBUILD_DKPRO_AUTOMATED=1\nexport MAKEFLAGS="-j4"\n' "$GITHUB_WORKSPACE/_sdk_out" "$GITHUB_WORKSPACE/_sdk_src/archives" > config.sh
           bash ./build-devkit.sh
+
           cp -rn /opt/devkitpro/devkitARM/* "$GITHUB_WORKSPACE/_sdk_out/devkitARM/"
-          find /opt/devkitpro/devkitARM -name "*.specs" -o -name "*.ld" | while read f; do
+          find /opt/devkitpro/devkitARM -type f \( -name "*.specs" -o -name "*.ld" -o -name "sync-dmb.o" \) | while read f; do
             cp -n "$f" "$GITHUB_WORKSPACE/_sdk_out/devkitARM/arm-none-eabi/lib/" || true
             cp -n "$f" "$GITHUB_WORKSPACE/_sdk_out/devkitARM/lib/gcc/arm-none-eabi/10.2.0/" || true
           done
