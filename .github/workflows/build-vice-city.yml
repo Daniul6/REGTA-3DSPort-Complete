@@ -20,24 +20,13 @@ jobs:
       - name: 3. Installa devkitARM e 3ds-dev
         run: |
           set -e
-          API="https://api.""github.com"
           DKP="https://apt.""devkitpro.org"
-          cd /tmp
-
-          DEB_URL=$(curl -sL "${API}/repos/devkitPro/pacman/releases/latest" | jq -r '.assets[]? | select(.name | endswith(".deb")) | .browser_download_url' | head -n 1)
-
-          if [ -n "$DEB_URL" ] && [ "$DEB_URL" != "null" ]; then
-            echo "Scarico pacchetto ufficiale: $DEB_URL"
-            wget -O dkp.deb "$DEB_URL"
-            sudo dpkg -i dkp.deb || sudo apt-get install -f -y
-          else
-            echo "Fallback su repository apt devkitPro"
-            sudo mkdir -p /usr/local/share/keyring
-            wget -O - "${DKP}/devkitpro-pub.gpg" | gpg --dearmor | sudo tee /usr/local/share/keyring/devkitpro-pub.gpg > /dev/null
-            echo "deb [signed-by=/usr/local/share/keyring/devkitpro-pub.gpg] ${DKP} stable main" | sudo tee /etc/apt/sources.list.d/devkitpro.list
-            sudo apt-get update
-            sudo apt-get install -y devkitpro-pacman
-          fi
+          KS="hkp://keyserver.""ubuntu.com:80"
+          sudo mkdir -p /usr/local/share/keyring
+          sudo gpg --no-default-keyring --keyring /usr/local/share/keyring/devkitpro-pub.gpg --keyserver "${KS}" --recv-keys C9D672AF4128A2F1
+          echo "deb [signed-by=/usr/local/share/keyring/devkitpro-pub.gpg] ${DKP} stable main" | sudo tee /etc/apt/sources.list.d/devkitpro.list
+          sudo apt-get update
+          sudo apt-get install -y devkitpro-pacman
 
           sudo dkp-pacman -Syu --noconfirm
           sudo dkp-pacman -S --noconfirm 3ds-dev
