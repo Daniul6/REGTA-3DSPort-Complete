@@ -12,30 +12,38 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Installa dipendenze di sistema e zsh
+      - name: Installa dipendenze di sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev zip unzip zsh
+          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev zip unzip zsh wget curl
 
-      - name: Configura devkitPro e 3ds-dev
-        uses: devkitpro/setup-devkitpro@v1
-        with:
-          packages: 3ds-dev
+      - name: Installa devkitARM e 3ds-dev
+        run: |
+          GH="https://github.com"
+          cd /tmp
+          wget -O dkp.deb "${GH}/devkitPro/pacman/releases/latest/download/devkitpro-pacman-amd64.deb"
+          sudo dpkg -i dkp.deb || sudo apt-get install -f -y
+          sudo dkp-pacman -Syu --noconfirm
+          sudo dkp-pacman -S --noconfirm 3ds-dev
+          echo "DEVKITPRO=/opt/devkitpro" >> $GITHUB_ENV
+          echo "DEVKITARM=/opt/devkitpro/devkitARM" >> $GITHUB_ENV
+          echo "/opt/devkitpro/tools/bin:/opt/devkitpro/devkitARM/bin" >> $GITHUB_PATH
 
       - name: Compila bannertool e makerom
         run: |
+          GH="https://github.com"
           mkdir -p /tmp/tools && cd /tmp/tools
-          git clone --recursive https://github.com
+          git clone --recursive "${GH}/Steveice10/bannertool.git"
           make -C bannertool
           sudo cp bannertool/output/linux-x86_64/bannertool /usr/local/bin/
-          git clone https://github.com
-          make -C Project_CTR/makerom
-          sudo cp Project_CTR/makerom/bin/makerom /usr/local/bin/
-          chmod +x /usr/local/bin/bannertool /usr/local/bin/makerom
+          git clone "${GH}/3DSGuy/Project_CTR.git"
+          make -C Project_CTR/makerom deps all
+          MAKEROM_BIN=$(find Project_CTR/makerom -type f -executable -name "makerom" | head -n 1)
+          sudo cp "$MAKEROM_BIN" /usr/local/bin/makerom
+          sudo chmod +x /usr/local/bin/bannertool /usr/local/bin/makerom
 
       - name: Compila i giochi e crea i file CIA
         run: |
-          export PATH="/opt/devkitpro/tools/bin:/opt/devkitpro/devkitARM/bin:$PATH"
           chmod +x scripts/*.sh packaging/production_cia/*.sh
           ./scripts/verify-layout.sh
           ./scripts/build.sh all
