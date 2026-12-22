@@ -7,17 +7,30 @@ jobs:
   build-cia:
     runs-on: ubuntu-latest
     steps:
-      - name: 1. Scarica il codice del repository
+      - name: 1. Scarica il codice del repository principale
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: 2. Installa dipendenze di sistema
+      - name: 2. Scarica bannertool
+        uses: actions/checkout@v4
+        with:
+          repository: Steveice10/bannertool
+          submodules: recursive
+          path: _tools/bannertool
+
+      - name: 3. Scarica Project_CTR (makerom)
+        uses: actions/checkout@v4
+        with:
+          repository: 3DSGuy/Project_CTR
+          path: _tools/Project_CTR
+
+      - name: 4. Installa dipendenze di sistema
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev zip unzip zsh wget curl ca-certificates
 
-      - name: 3. Installa devkitARM e 3ds-dev
+      - name: 5. Installa devkitARM e 3ds-dev
         run: |
           set -e
           DKP=$(printf 'https://apt.%s.%s' 'devkitpro' 'org')
@@ -33,26 +46,20 @@ jobs:
           echo "/opt/devkitpro/tools/bin" >> $GITHUB_PATH
           echo "/opt/devkitpro/devkitARM/bin" >> $GITHUB_PATH
 
-      - name: 4. Compila bannertool e makerom
+      - name: 6. Compila bannertool e makerom
         run: |
           set -e
-          GH=$(printf 'https://%s.%s' 'github' 'com')
-          mkdir -p /tmp/tools && cd /tmp/tools
+          make -C _tools/bannertool
+          sudo cp _tools/bannertool/output/linux-x86_64/bannertool /usr/local/bin/bannertool
 
-          git clone --recursive "${GH}/Steveice10/bannertool.git"
-          make -C bannertool
-          sudo cp bannertool/output/linux-x86_64/bannertool /usr/local/bin/bannertool
-
-          git clone "${GH}/3DSGuy/Project_CTR.git"
-          make -C Project_CTR/makerom deps all
-          MAKEROM_BIN=$(find Project_CTR/makerom -type f -executable -name "makerom" | head -n 1)
+          make -C _tools/Project_CTR/makerom deps all
+          MAKEROM_BIN=$(find _tools/Project_CTR/makerom -type f -executable -name "makerom" | head -n 1)
           sudo cp "$MAKEROM_BIN" /usr/local/bin/makerom
 
           sudo chmod +x /usr/local/bin/bannertool /usr/local/bin/makerom
-          bannertool -v || true
-          makerom -v || true
+          rm -rf _tools
 
-      - name: 5. Compila i giochi e impacchetta i file CIA
+      - name: 7. Compila i giochi e impacchetta i file CIA
         run: |
           set -e
           export DEVKITPRO=/opt/devkitpro
@@ -69,7 +76,7 @@ jobs:
           find packaging/production_cia -name "*.3dsx" -exec cp {} output_cia/ \;
           ls -lh output_cia/
 
-      - name: 6. Carica i file CIA compilati
+      - name: 8. Carica i file CIA compilati
         uses: actions/upload-artifact@v4
         with:
           name: REGTA-3DS-CIA-Files
