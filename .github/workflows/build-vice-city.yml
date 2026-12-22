@@ -15,7 +15,7 @@ jobs:
       - name: 2. Scarica bannertool
         uses: actions/checkout@v4
         with:
-          repository: Steveice10/bannertool
+          repository: carstene1ns/bannertool
           submodules: recursive
           path: _tools/bannertool
 
