@@ -15,8 +15,7 @@ jobs:
       - name: 2. Scarica bannertool
         uses: actions/checkout@v4
         with:
-          repository: carstene1ns/bannertool
-          submodules: recursive
+          repository: carstene1ns/3ds-bannertool
           path: _tools/bannertool
 
       - name: 3. Scarica Project_CTR (makerom)
@@ -28,7 +27,7 @@ jobs:
       - name: 4. Installa dipendenze di sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev zip unzip zsh wget curl ca-certificates
+          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev libogg-dev libvorbis-dev zip unzip zsh wget curl ca-certificates
 
       - name: 5. Installa devkitARM e 3ds-dev
         run: |
@@ -49,8 +48,9 @@ jobs:
       - name: 6. Compila bannertool e makerom
         run: |
           set -e
-          make -C _tools/bannertool
-          sudo cp _tools/bannertool/output/linux-x86_64/bannertool /usr/local/bin/bannertool
+          cmake -S _tools/bannertool -B _tools/bannertool/build
+          cmake --build _tools/bannertool/build
+          sudo cp _tools/bannertool/build/bannertool /usr/local/bin/bannertool
 
           make -C _tools/Project_CTR/makerom deps all
           MAKEROM_BIN=$(find _tools/Project_CTR/makerom -type f -executable -name "makerom" | head -n 1)
