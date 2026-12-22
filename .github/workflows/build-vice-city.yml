@@ -19,33 +19,19 @@ jobs:
           ref: ef789eddb72421c1b3774767c02ee519cb38fc9e
           path: _sdk_src/buildscripts
 
-      - name: 3. Scarica libctru
-        uses: actions/checkout@v4
-        with:
-          repository: devkitPro/libctru
-          ref: v2.3.1
-          path: _sdk_src/libctru
-
-      - name: 4. Scarica citro3d
-        uses: actions/checkout@v4
-        with:
-          repository: devkitPro/citro3d
-          ref: v1.7.1
-          path: _sdk_src/citro3d
-
-      - name: 5. Scarica bannertool
+      - name: 3. Scarica bannertool
         uses: actions/checkout@v4
         with:
           repository: carstene1ns/3ds-bannertool
           path: _tools/bannertool
 
-      - name: 6. Scarica Project_CTR (makerom)
+      - name: 4. Scarica Project_CTR (makerom)
         uses: actions/checkout@v4
         with:
           repository: 3DSGuy/Project_CTR
           path: _tools/Project_CTR
 
-      - name: 7. Installa dipendenze Ubuntu ed estrai tool base da Docker Hub
+      - name: 5. Installa dipendenze Ubuntu ed estrai tool base da Docker Hub
         run: |
           set -e
           sudo apt-get update
@@ -55,7 +41,15 @@ jobs:
           sudo docker run --rm -v /opt/devkitpro:/out devkitpro/devkitarm:latest bash -c "rm -rf /opt/devkitpro/pacman && cp -a /opt/devkitpro/. /out/"
           sudo chown -R $USER:$USER /opt/devkitpro
 
-      - name: 8. Compila devkitARM r55 (GCC 10.2.0), libctru e citro3d
+      - name: 6. Ripristina o salva in cache devkitARM r55
+        id: cache-dkp
+        uses: actions/cache@v4
+        with:
+          path: _sdk_out/devkitARM
+          key: devkitarm-r55-gcc10.2.0-v1
+
+      - name: 7. Compila devkitARM r55 (GCC 10.2.0) e integra regole 3DS
+        if: steps.cache-dkp.outputs.cache-hit != 'true'
         run: |
           set -e
           mkdir -p "$GITHUB_WORKSPACE/_sdk_src/archives" "$GITHUB_WORKSPACE/_sdk_out"
@@ -77,15 +71,7 @@ jobs:
             cp -n "$f" "$GITHUB_WORKSPACE/_sdk_out/devkitARM/lib/gcc/arm-none-eabi/10.2.0/" || true
           done
 
-          export DEVKITPRO=/opt/devkitpro
-          export DEVKITARM="$GITHUB_WORKSPACE/_sdk_out/devkitARM"
-          export PATH="/opt/devkitpro/tools/bin:$DEVKITARM/bin:$PATH"
-
-          rm -rf /opt/devkitpro/libctru /opt/devkitpro/citro3d
-          make -C "$GITHUB_WORKSPACE/_sdk_src/libctru/libctru" -j4 install
-          make -C "$GITHUB_WORKSPACE/_sdk_src/citro3d" -j4 install
-
-      - name: 9. Compila bannertool e makerom
+      - name: 8. Compila bannertool e makerom
         run: |
           set -e
           cmake -S _tools/bannertool -B _tools/bannertool/build
@@ -97,7 +83,7 @@ jobs:
           sudo cp "$MAKEROM_BIN" /usr/local/bin/makerom
           sudo chmod +x /usr/local/bin/bannertool /usr/local/bin/makerom
 
-      - name: 10. Compila GTA e impacchetta i file CIA
+      - name: 9. Compila GTA e impacchetta i file CIA
         run: |
           set -e
           export DEVKITPRO=/opt/devkitpro
@@ -115,7 +101,7 @@ jobs:
           ls -lh output_cia/
           test $(ls -1 output_cia/*.cia | wc -l) -ge 1
 
-      - name: 11. Carica i file CIA compilati
+      - name: 10. Carica i file CIA compilati
         uses: actions/upload-artifact@v4
         with:
           name: REGTA-3DS-CIA-Files
