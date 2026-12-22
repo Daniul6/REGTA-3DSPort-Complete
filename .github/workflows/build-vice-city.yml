@@ -27,9 +27,9 @@ jobs:
       - name: 4. Installa dipendenze di sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev libogg-dev libvorbis-dev zip unzip zsh wget curl ca-certificates
+          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev libogg-dev libvorbis-dev zip unzip zsh wget curl ca-certificates xz-utils
 
-      - name: 5. Installa devkitARM e 3ds-dev
+      - name: 5. Installa 3ds-dev e sostituisci con devkitARM r55
         run: |
           set -e
           DKP=$(printf 'https://apt.%s.%s' 'devkitpro' 'org')
@@ -39,6 +39,13 @@ jobs:
 
           sudo dkp-pacman -Syu --noconfirm
           sudo dkp-pacman -S --noconfirm 3ds-dev
+
+          GH=$(printf 'https://%s.%s' 'github' 'com')
+          cd /tmp
+          wget -O devkitARM_r55.tar.xz "${GH}/devkitPro/buildscripts/releases/download/devkitARM_r55/devkitARM_r55-x86_64-linux.tar.xz"
+          sudo rm -rf /opt/devkitpro/devkitARM
+          sudo tar -xf devkitARM_r55.tar.xz -C /opt/devkitpro/
+          /opt/devkitpro/devkitARM/bin/arm-none-eabi-gcc --version
 
           echo "DEVKITPRO=/opt/devkitpro" >> $GITHUB_ENV
           echo "DEVKITARM=/opt/devkitpro/devkitARM" >> $GITHUB_ENV
