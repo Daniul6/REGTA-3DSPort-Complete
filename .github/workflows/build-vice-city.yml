@@ -19,7 +19,7 @@ jobs:
           ref: ef789eddb72421c1b3774767c02ee519cb38fc9e
           path: _sdk_src/buildscripts
 
-      - name: 3. Scarica bannertool e makerom
+      - name: 3. Scarica bannertool
         uses: actions/checkout@v4
         with:
           repository: carstene1ns/3ds-bannertool
@@ -44,7 +44,7 @@ jobs:
           sudo dkp-pacman -Syu --noconfirm
           sudo dkp-pacman -S --noconfirm 3ds-dev
 
-      - name: 6. Compila devkitARM r55 (GCC 10.2.0)
+      - name: 6. Compila devkitARM r55 (GCC 10.2.0) e copia regole 3DS
         run: |
           set -e
           mkdir -p "$GITHUB_WORKSPACE/_sdk_src/archives" "$GITHUB_WORKSPACE/_sdk_out"
@@ -58,8 +58,7 @@ jobs:
           cd "$GITHUB_WORKSPACE/_sdk_src/buildscripts"
           printf 'BUILD_DKPRO_PACKAGE=1\nBUILD_DKPRO_INSTALLDIR="%s"\nBUILD_DKPRO_SRCDIR="%s"\nBUILD_DKPRO_SKIP_CRTLS=1\nBUILD_DKPRO_AUTOMATED=1\nexport MAKEFLAGS="-j4"\n' "$GITHUB_WORKSPACE/_sdk_out" "$GITHUB_WORKSPACE/_sdk_src/archives" > config.sh
           bash ./build-devkit.sh
-          cp -rn /opt/devkitpro/devkitARM/arm-none-eabi/lib/* "$GITHUB_WORKSPACE/_sdk_out/devkitARM/arm-none-eabi/lib/" || true
-          cp -rn /opt/devkitpro/devkitARM/arm-none-eabi/include/* "$GITHUB_WORKSPACE/_sdk_out/devkitARM/arm-none-eabi/include/" || true
+          cp -rn /opt/devkitpro/devkitARM/* "$GITHUB_WORKSPACE/_sdk_out/devkitARM/"
 
       - name: 7. Compila bannertool e makerom
         run: |
