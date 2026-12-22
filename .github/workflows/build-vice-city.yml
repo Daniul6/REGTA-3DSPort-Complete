@@ -7,56 +7,85 @@ jobs:
   build-cia:
     runs-on: ubuntu-latest
     steps:
-      - name: Scarica il codice del repository
+      - name: 1. Scarica il codice del repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Installa dipendenze di sistema
+      - name: 2. Installa dipendenze di sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev zip unzip zsh wget curl jq
+          sudo apt-get install -y build-essential git cmake pkg-config libfreeimage-dev libpng-dev zlib1g-dev zip unzip zsh wget curl jq gnupg ca-certificates
 
-      - name: Installa devkitARM e 3ds-dev
+      - name: 3. Installa devkitARM e 3ds-dev
         run: |
-          API="https://github.com"
+          set -e
+          API="https://api.""github.com"
+          DKP="https://apt.""devkitpro.org"
           cd /tmp
-          DEB_URL=$(curl -s "${API}/repos/devkitPro/pacman/releases/latest" | jq -r '.assets[] | select(.name | endswith(".deb")) | .browser_download_url' | head -n 1)
-          echo "Scarico: $DEB_URL"
-          wget -O dkp.deb "$DEB_URL"
-          sudo dpkg -i dkp.deb || sudo apt-get install -f -y
+
+          DEB_URL=$(curl -sL "${API}/repos/devkitPro/pacman/releases/latest" | jq -r '.assets[]? | select(.name | endswith(".deb")) | .browser_download_url' | head -n 1)
+
+          if [ -n "$DEB_URL" ] && [ "$DEB_URL" != "null" ]; then
+            echo "Scarico pacchetto ufficiale: $DEB_URL"
+            wget -O dkp.deb "$DEB_URL"
+            sudo dpkg -i dkp.deb || sudo apt-get install -f -y
+          else
+            echo "Fallback su repository apt devkitPro"
+            sudo mkdir -p /usr/local/share/keyring
+            wget -O - "${DKP}/devkitpro-pub.gpg" | gpg --dearmor | sudo tee /usr/local/share/keyring/devkitpro-pub.gpg > /dev/null
+            echo "deb [signed-by=/usr/local/share/keyring/devkitpro-pub.gpg] ${DKP} stable main" | sudo tee /etc/apt/sources.list.d/devkitpro.list
+            sudo apt-get update
+            sudo apt-get install -y devkitpro-pacman
+          fi
+
           sudo dkp-pacman -Syu --noconfirm
           sudo dkp-pacman -S --noconfirm 3ds-dev
+
           echo "DEVKITPRO=/opt/devkitpro" >> $GITHUB_ENV
           echo "DEVKITARM=/opt/devkitpro/devkitARM" >> $GITHUB_ENV
-          echo "/opt/devkitpro/tools/bin:/opt/devkitpro/devkitARM/bin" >> $GITHUB_PATH
+          echo "/opt/devkitpro/tools/bin" >> $GITHUB_PATH
+          echo "/opt/devkitpro/devkitARM/bin" >> $GITHUB_PATH
 
-      - name: Compila bannertool e makerom
+      - name: 4. Compila bannertool e makerom
         run: |
-          GH="https://github.com"
+          set -e
+          GH="https://""github.com"
           mkdir -p /tmp/tools && cd /tmp/tools
+
           git clone --recursive "${GH}/Steveice10/bannertool.git"
           make -C bannertool
-          sudo cp bannertool/output/linux-x86_64/bannertool /usr/local/bin/
+          sudo cp bannertool/output/linux-x86_64/bannertool /usr/local/bin/bannertool
+
           git clone "${GH}/3DSGuy/Project_CTR.git"
           make -C Project_CTR/makerom deps all
           MAKEROM_BIN=$(find Project_CTR/makerom -type f -executable -name "makerom" | head -n 1)
           sudo cp "$MAKEROM_BIN" /usr/local/bin/makerom
-          sudo chmod +x /usr/local/bin/bannertool /usr/local/bin/makerom
 
-      - name: Compila i giochi e crea i file CIA
+          sudo chmod +x /usr/local/bin/bannertool /usr/local/bin/makerom
+          bannertool -v || true
+          makerom -v || true
+
+      - name: 5. Compila i giochi e impacchetta i file CIA
         run: |
+          set -e
+          export DEVKITPRO=/opt/devkitpro
+          export DEVKITARM=/opt/devkitpro/devkitARM
+          export PATH="/opt/devkitpro/tools/bin:/opt/devkitpro/devkitARM/bin:$PATH"
+
           chmod +x scripts/*.sh packaging/production_cia/*.sh
           ./scripts/verify-layout.sh
           ./scripts/build.sh all
           ./packaging/production_cia/build_production.sh
-          mkdir -p output_cia
-          cp packaging/production_cia/output/*.cia output_cia/
-          cp packaging/production_cia/output/*.3dsx output_cia/
-          ls -la output_cia/
 
-      - name: Carica i file CIA compilati
+          mkdir -p output_cia
+          find packaging/production_cia -name "*.cia" -exec cp {} output_cia/ \;
+          find packaging/production_cia -name "*.3dsx" -exec cp {} output_cia/ \;
+          ls -lh output_cia/
+
+      - name: 6. Carica i file CIA compilati
         uses: actions/upload-artifact@v4
         with:
           name: REGTA-3DS-CIA-Files
           path: output_cia/*
+          if-no-files-found: error
