@@ -41,12 +41,12 @@ jobs:
           sudo docker run --rm -v /opt/devkitpro:/out devkitpro/devkitarm:latest bash -c "rm -rf /opt/devkitpro/pacman && cp -a /opt/devkitpro/. /out/"
           sudo chown -R $USER:$USER /opt/devkitpro
 
-      - name: 6. Ripristina o salva in cache devkitARM r55
+      - name: 6. Ripristina cache devkitARM r55
         id: cache-dkp
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: _sdk_out/devkitARM
-          key: devkitarm-r55-gcc10.2.0-v1
+          key: devkitarm-r55-gcc10.2.0-v2
 
       - name: 7. Compila devkitARM r55 (GCC 10.2.0) e integra regole 3DS
         if: steps.cache-dkp.outputs.cache-hit != 'true'
@@ -71,7 +71,14 @@ jobs:
             cp -n "$f" "$GITHUB_WORKSPACE/_sdk_out/devkitARM/lib/gcc/arm-none-eabi/10.2.0/" || true
           done
 
-      - name: 8. Compila bannertool e makerom
+      - name: 8. Salva subito devkitARM r55 in cache
+        if: steps.cache-dkp.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: _sdk_out/devkitARM
+          key: devkitarm-r55-gcc10.2.0-v2
+
+      - name: 9. Compila bannertool e makerom
         run: |
           set -e
           cmake -S _tools/bannertool -B _tools/bannertool/build
@@ -83,7 +90,7 @@ jobs:
           sudo cp "$MAKEROM_BIN" /usr/local/bin/makerom
           sudo chmod +x /usr/local/bin/bannertool /usr/local/bin/makerom
 
-        - name: 9. Compila GTA e impacchetta i file CIA
+      - name: 10. Compila GTA e impacchetta i file CIA
         run: |
           set -e
           export DEVKITPRO=/opt/devkitpro
@@ -105,7 +112,7 @@ jobs:
           ls -lh output_cia/
           test $(ls -1 output_cia/*.cia | wc -l) -ge 1
 
-      - name: 10. Carica i file CIA compilati
+      - name: 11. Carica i file CIA compilati
         uses: actions/upload-artifact@v4
         with:
           name: REGTA-3DS-CIA-Files
