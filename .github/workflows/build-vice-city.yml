@@ -90,6 +90,10 @@ jobs:
           export DEVKITARM="$GITHUB_WORKSPACE/_sdk_out/devkitARM"
           export PATH="/opt/devkitpro/tools/bin:$DEVKITARM/bin:$PATH"
 
+          printf 'void __sync_synchronize_dmb(void) { __asm__ __volatile__ ("dmb" ::: "memory"); }\n' > /tmp/sync_dmb.c
+          arm-none-eabi-gcc -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -O2 -c /tmp/sync_dmb.c -o /tmp/sync_dmb.o
+          find "$DEVKITARM" -name "sync-dmb.specs" -exec sed -i 's|sync-dmb\.o|/tmp/sync_dmb.o|g' {} +
+
           chmod +x scripts/*.sh packaging/production_cia/*.sh
           ./scripts/verify-layout.sh
           ./scripts/build.sh all
